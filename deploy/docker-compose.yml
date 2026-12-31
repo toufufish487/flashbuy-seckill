@@ -1,0 +1,141 @@
+# =====================================================================
+# 【B 侧】数据与离线链路编排
+# 说明：
+#   - core 三件套（MySQL/Redis/Kafka）在 A 侧 seckill-java/docker 里，开发期共用；
+#   - dw（HDFS + Hive）单独放在 docker-compose.dw.yml，因为两者同时启动会超内存；
+#   - 本文件按内存受限的单机设计：每个进程都设了内存上限与 WiredTiger 缓存，
+#     否则 16GB 机器同时跑 Mongo 分片 + ES + HDFS + Hive 会直接 OOM。
+#   - 端口避开宿主机已占用的 27017（另一个项目 mongo），mongos 映射到 27027。
+#
+# 用法：
+#   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d
+# =====================================================================
+
+name: flashbuy-b
+
+services:
+
+  # ================= MongoDB 分片集群 =================
+
+  # 配置服务器：存集群元数据（哪些 chunk 在哪个 shard）
+  mongo-config:
+    image: mongo:7.0.12
+    container_name: fb-mongo-config
+    command: >
+      mongod --configsvr --replSet cfg --port 27017 --bind_ip_all
+      --wiredTigerCacheSizeGB 0.25
+    volumes:
+      - ./data/mongo-config:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --port 27017 --eval 'db.runCommand({ping:1}).ok' || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 320M
+    networks: [fb-b]
+
+  # 分片 1
+  mongo-shard1:
+    image: mongo:7.0.12
+    container_name: fb-mongo-shard1
+    command: >
+      mongod --shardsvr --replSet sh1 --port 27017 --bind_ip_all
+      --wiredTigerCacheSizeGB 0.255
+    volumes:
+      - ./data/mongo-shard1:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --port 27017 --eval 'db.runCommand({ping:1}).ok' || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+    networks: [fb-b]
+
+  # 分片 2
+  mongo-shard2:
+    image: mongo:7.0.12
+    container_name: fb-mongo-shard2
+    command: >
+      mongod --shardsvr --replSet sh2 --port 27017 --bind_ip_all
+      --wiredTigerCacheSizeGB 0.255
+    volumes:
+      - ./data/mongo-shard2:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --port 27017 --eval 'db.runCommand({ping:1}).ok' || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+    networks: [fb-b]
+
+  # 路由节点：客户端只连它，由它决定数据落在哪个分片
+  mongo-mongos:
+    image: mongo:7.0.12
+    container_name: fb-mongo-mongos
+    command: mongos --configdb cfg/fb-mongo-config:27017 --port 27017 --bind_ip_all
+    ports:
+      - "${MONGO_PORT:-27027}:27017"
+    volumes:
+      # 生成数据只读挂载，mongoimport 直接读容器内路径，避免 5.7GB 经管道传输
+      - ${DATA_DIR}:/import:ro
+    depends_on:
+      mongo-config:
+        condition: service_healthy
+      mongo-shard1:
+        condition: service_healthy
+      mongo-shard2:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --port 27017 --eval 'db.runCommand({ping:1}).ok' || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    networks: [fb-b]
+
+  # ================= Elasticsearch =================
+  # 单节点、关闭安全认证（课程演示环境）；堆固定 384M 是内存受限下的上限
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.13.4
+    container_name: fb-es
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - xpack.ml.enabled=false
+      - ES_JAVA_OPTS=-Xms384m -Xmx384m
+      - bootstrap.memory_lock=false
+    ports:
+      - "${ES_PORT:-9200}:9200"
+    volumes:
+      - ./data/es:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 20
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+    networks: [fb-b]
+
+networks:
+  fb-b:
+    driver: bridge
