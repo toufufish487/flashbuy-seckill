@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>FlashBuy · 秒杀活动</title>
+<style>
+/* FlashBuy v13 · 浅色工作台设计系统
+   参考有赞 Zan Design / Shopify Polaris / Stripe Dashboard 的后台惯例：
+   中性色 80% + 单一强调色 + 系统无衬线字体 + 14/20 字阶 + 4px 网格 +
+   1px 边框分层 + 表格优先 + 装饰元素全部移除。*/
+:root{
+  --bg:#F7F8FA; --surface:#FFFFFF; --surface-2:#F9FAFB; --hover:#F3F4F6;
+  --border:#E5E7EB; --divider:#F3F4F6;
+  --ink:#111827; --ink-2:#6B7280; --ink-3:#6B7280; --placeholder:#9CA3AF;
+  --brand:#2563EB; --brand-hover:#1D4ED8; --brand-soft:#EFF6FF;
+  --accent:#EA580C; --ok:#10B981; --danger:#EF4444; --warn:#F59E0B;
+  --ok-soft:#ECFDF5; --danger-soft:#FEF2F2;
+  --line:#E5E7EB;
+  --face:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
+  --r:8px; --r-sm:6px;
+  color-scheme:light;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-padding-top:76px}
+body{background:var(--bg);color:var(--ink);font:400 14px/20px var(--face);
+  font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+::selection{background:#DBEAFE;color:var(--ink)}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+a{color:inherit;text-decoration:none}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3{font-weight:600;line-height:1.3}
+b,strong{font-weight:600}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:fixed;top:-64px;left:16px;z-index:100;background:var(--brand);color:#fff;padding:8px 14px;border-radius:var(--r-sm);font-size:13px}
+.skip:focus{top:12px}
+.shell{max-width:1200px;margin:0 auto;padding:0 24px}
+
+/* 顶栏 */
+header{background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:20}
+.bar{height:60px;display:flex;align-items:center;gap:24px}
+.mark{display:inline-flex;align-items:center;gap:10px;font-size:16px;font-weight:600;color:var(--ink);white-space:nowrap}
+.mark::before{content:"";width:20px;height:20px;border-radius:5px;background:var(--brand);flex:none}
+.mark small{font:400 11px var(--mono);color:var(--ink-2);letter-spacing:.04em}
+.bar .ws{display:flex;align-items:center;gap:4px;margin-left:auto;flex-shrink:0}
+.ws a{display:inline-flex;align-items:baseline;gap:6px;padding:8px 12px;border-radius:var(--r-sm);
+  font-size:14px;color:var(--ink-2);white-space:nowrap;transition:background .15s ease,color .15s ease}
+.ws a small{font:400 10px var(--mono);color:var(--placeholder);letter-spacing:.04em}
+.ws a:hover{background:var(--hover);color:var(--ink)}
+.ws a.on{background:var(--brand-soft);color:var(--brand);font-weight:600}
+.ws a.on small{color:var(--brand)}
+.nav-all{font-size:13px;color:var(--brand);white-space:nowrap;flex-shrink:0}
+.nav-all:hover{text-decoration:underline;text-underline-offset:4px}
+.sheet-scrim,.level-crumb{display:none!important}
+.bar .right{display:flex;align-items:center;gap:16px;margin-left:auto}
+
+.live i{width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.live.stale i{background:var(--warn)}
+
+/* 页面标题区 */
+.opening{padding:28px 0 20px}
+.opening-core{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.eyebrow{display:flex;align-items:center;gap:8px}
+.eb-cn{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-2)}
+.eb-cn::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--brand)}
+.opening h1{font-size:24px;letter-spacing:-.01em}
+.opening h1 em{font-style:normal;color:var(--brand)}
+.countdown{display:inline-flex;align-items:center;gap:10px;margin-left:auto;padding:8px 14px;
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--r)}
+.clabel{font-size:12px;color:var(--ink-2)}
+.countdown .d{font:600 22px/1 var(--mono);color:var(--ink);letter-spacing:.02em}
+.countdown .d i{font-style:normal;color:var(--placeholder);margin:0 2px}
+.countdown .d.pulse{animation:none}
+
+/* 卡片与面板 */
+.hud,.panel,.block,.kpis,.band,.showcase,.purchase-bar,.tasks,.actions{background:var(--surface);border:1px solid var(--border);border-radius:var(--r)}
+
+.cap h2{font-size:16px}
+
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:3px;border-radius:2px}
+
+.kpi .name{font-size:12px;color:var(--ink-2)}
+.kpi .value{font-size:24px;font-weight:600;line-height:1.3;margin-top:8px;letter-spacing:-.01em}
+.kpi .value small{font-size:13px;font-weight:400;color:var(--ink-2);margin-left:3px}
+
+#chart{display:block;width:100%;height:auto}
+
+/* 表格 */
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--divider);white-space:nowrap}
+th{font-size:12px;font-weight:500;color:var(--ink-2);background:var(--surface-2)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+tbody tr:hover{background:var(--surface-2)}
+tbody tr:last-child td{border-bottom:0}
+.empty-row td{text-align:center;color:var(--placeholder);padding:24px 0}
+
+/* 列表目录 */
+.tasks,.actions{margin-top:16px;overflow:hidden}
+.tasks-head,.actions-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;
+  padding:16px 20px;border-bottom:1px solid var(--divider)}
+.tk-kicker,.ak-kicker{font-size:14px;font-weight:600}
+.tk-hint,.ak-hint{font-size:12px;color:var(--ink-2)}
+.tk-row,.ac-row{display:grid;grid-template-columns:40px minmax(0,1fr) auto 20px;
+  align-items:center;gap:16px;padding:13px 20px;border-bottom:1px solid var(--divider);
+  transition:background .15s ease}
+.tk-row:last-child,.ac-row:last-child{border-bottom:0}
+.tk-row:hover,.ac-row:hover{background:var(--surface-2)}
+.tk-no,.ac-no{font:400 12px var(--mono);color:var(--placeholder)}
+.tk-name,.ac-name{font-size:14px;font-weight:500}
+.tk-tag,.ac-tag{font-size:12px;color:var(--ink-2);white-space:nowrap}
+.tk-arrow,.ac-arrow{color:var(--placeholder);transition:transform .15s ease,color .15s ease}
+.tk-row:hover .tk-arrow,.ac-row:hover .ac-arrow{color:var(--brand);transform:translateX(2px)}
+
+/* 按钮 */
+.cta,.op,.sheet-close,.search-go{display:inline-flex;align-items:center;justify-content:center;
+  height:34px;padding:0 16px;border-radius:var(--r-sm);border:1px solid var(--border);
+  background:var(--surface);color:var(--ink);font-size:14px;font-weight:500;
+  transition:background .15s ease,border-color .15s ease,color .15s ease}
+.cta{background:var(--brand);border-color:var(--brand);color:#fff}
+.cta:hover{background:var(--brand-hover);border-color:var(--brand-hover)}
+.cta:active,.op:active{transform:scale(.98)}
+.cta[disabled]{opacity:.6;cursor:not-allowed}
+.op:hover,.sheet-close:hover{border-color:var(--brand);color:var(--brand);background:var(--brand-soft)}
+.ops{display:flex;flex-wrap:wrap;gap:8px}
+
+/* 表单 */
+.field,.f{margin-bottom:16px}
+.field .row{display:flex;gap:16px}
+.field .row .f{flex:1;min-width:0}
+label{display:block;font-size:12px;color:var(--ink-2);margin-bottom:6px}
+input{width:100%;height:34px;padding:0 10px;border:1px solid var(--border);border-radius:var(--r-sm);
+  background:var(--surface);font-size:14px;outline:none;transition:border-color .15s ease,box-shadow .15s ease}
+input:focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+input::placeholder{color:var(--placeholder)}
+.f.invalid input,.field.invalid input{border-color:var(--danger)}
+.err{display:block;font-size:12px;color:var(--danger);margin-top:4px}
+.err:empty{display:none}
+.order{max-width:560px}
+.block{padding:20px;margin-top:16px}
+details{margin-top:16px}
+summary{cursor:pointer;font-size:14px;font-weight:500;padding:8px 0;list-style:none}
+summary::-webkit-details-marker{display:none}
+pre{background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r-sm);
+  padding:12px;font:400 12px/1.6 var(--mono);white-space:pre-wrap;word-break:break-all;margin-top:8px;color:var(--ink)}
+
+/* 结果与提示 */
+.result{margin-top:16px;padding:14px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface-2)}
+.vhead{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;margin-bottom:10px}
+.tick,.cross{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;font-size:12px;color:#fff}
+.tick{background:var(--ok)}
+.cross{background:var(--danger)}
+.ok{color:var(--ok)}
+.no{color:var(--danger)}
+.kv{font:400 12px/1.9 var(--mono);color:var(--ink-2)}
+.kv b{color:var(--ink);font-weight:500}
+.idle{color:var(--ink-2);font-size:13px}
+.link{display:inline-block;margin-top:10px;font-size:13px;color:var(--brand)}
+.link:hover{text-decoration:underline;text-underline-offset:4px}
+.toast{position:fixed;right:20px;bottom:20px;z-index:90;display:flex;flex-direction:column;gap:8px}
+.toast>div{padding:10px 14px;border-radius:var(--r-sm);background:var(--surface);border:1px solid var(--border);
+  box-shadow:0 4px 12px rgba(17,24,39,.08);font-size:13px}
+.toast>div.ok{border-left:3px solid var(--ok)}
+.toast>div.no{border-left:3px solid var(--danger)}
+
+/* 页脚 */
+footer{padding:20px 0 32px;font-size:12px;color:var(--ink-2)}
+footer .shell{display:flex;justify-content:space-between;align-items:center;gap:16px}
+footer a{color:var(--brand)}
+footer a:hover{text-decoration:underline}
+
+/* L2 整页 */
+body.sheet-open{overflow:hidden}
+body.sheet-open>header,body.sheet-open>main,body.sheet-open>footer{visibility:hidden}
+.sheet{position:fixed;z-index:71;inset:0;width:100%;height:100%;overflow:auto;
+  background:var(--bg);animation:page-in .2s ease-out}
+@keyframes page-in{from{opacity:0}to{opacity:1}}
+.sheet-head{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:24px;
+  height:60px;padding:0 24px;background:var(--surface);border-bottom:1px solid var(--border)}
+.sheet-ident{display:flex;align-items:center;gap:12px}
+.sheet-brand{font-size:15px;font-weight:600}
+.sheet-level{font:400 12px var(--mono);color:var(--ink-2)}
+.sheet-body{max-width:960px;margin:0 auto;padding:32px 24px 64px}
+.pane-no{font:400 12px var(--mono);color:var(--placeholder);letter-spacing:.04em}
+.pane h2{font-size:24px;letter-spacing:-.01em;margin-top:6px}
+.pane-lead{font-size:14px;line-height:1.7;color:var(--ink-2);margin-top:10px;padding-bottom:20px;
+  border-bottom:1px solid var(--divider);max-width:720px}
+.pane-group{font:600 12px var(--mono);color:var(--ink-2);letter-spacing:.04em;margin:24px 0 8px;
+  display:flex;align-items:center;gap:10px}
+.pane-phase{font:400 11px var(--face);color:var(--placeholder);background:var(--surface-2);
+  border:1px solid var(--border);border-radius:4px;padding:2px 8px}
+.pane-links{margin-top:16px;border:1px solid var(--border);border-radius:var(--r);overflow:hidden;background:var(--surface)}
+.pane-links.grouped{margin-top:8px}
+.pane-links a{display:flex;justify-content:space-between;align-items:center;gap:16px;
+  padding:12px 16px;border-bottom:1px solid var(--divider);font-size:14px;
+  transition:background .15s ease,color .15s ease}
+.pane-links a:last-child{border-bottom:0}
+.pane-links a span{font-size:12px;color:var(--ink-2)}
+.pane-links a:hover{background:var(--surface-2);color:var(--brand)}
+.sheet-foot{margin-top:28px;text-align:center}
+.sheet-foot a{font-size:13px;color:var(--brand)}
+.sheet-foot a:hover{text-decoration:underline;text-underline-offset:4px}
+.sheet-close{height:32px;padding:0 12px;font-size:13px}
+.sys-flow{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px;padding:12px 16px;
+  background:var(--surface);border:1px solid var(--border);border-radius:var(--r);font-size:13px;color:var(--ink-2)}
+.sys-flow b{font:600 12px var(--mono);color:var(--brand);letter-spacing:.04em}
+
+/* 搜索 */
+.search-wrap{max-width:560px;margin-top:16px}
+.search{display:flex;align-items:center;gap:8px}
+.search-go{width:34px;height:34px;padding:0;flex:none;order:2}
+.search-go i{width:14px;height:14px;border:2px solid currentColor;border-radius:50%;position:relative}
+.search-go i::after{content:"";position:absolute;width:6px;height:2px;background:currentColor;
+  transform:rotate(45deg);right:-4px;bottom:-2px}
+.search input{order:1;flex:1}
+.search-panel{margin-top:8px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.sp-head{display:flex;justify-content:space-between;padding:10px 14px;background:var(--surface-2);
+  border-bottom:1px solid var(--divider);font-size:12px;color:var(--ink-2)}
+.sp-head b{color:var(--ink)}
+.search-item{display:flex;align-items:center;gap:12px;width:100%;padding:10px 14px;border:0;
+  border-bottom:1px solid var(--divider);background:transparent;text-align:left;transition:background .15s ease}
+.search-item:hover{background:var(--surface-2)}
+.sic{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;flex:none;
+  background:var(--brand-soft);color:var(--brand);border-radius:var(--r-sm);font:600 11px var(--mono)}
+.smain{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.stitle{font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.smeta{font-size:12px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sprice{font:600 14px var(--mono);color:var(--brand);white-space:nowrap}
+.search-note{padding:10px 14px;font-size:12px;color:var(--ink-2);background:var(--surface-2)}
+.search-empty{padding:20px 14px;text-align:center;font-size:13px;color:var(--ink-2)}
+
+.rank li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--divider);font-size:14px}
+.rank li:last-child{border-bottom:0}
+.rank .no{font:400 12px var(--mono);color:var(--placeholder);width:20px}
+
+.rank .info b{font-weight:500}
+.rank .info em{font-style:normal;font-size:12px;color:var(--ink-2)}
+
+.rank .mini i{display:block;height:100%;background:var(--brand);border-radius:2px}
+
+.report-fold>summary{padding:12px 16px;font-size:14px;font-weight:500;background:var(--surface)}
+.report-fold>summary::after{content:"+";float:right;color:var(--ink-2);font-weight:400}
+.report-fold[open]>summary::after{content:"−"}
+
+.pane .panel{margin-top:12px}
+.pane .panel:first-of-type{margin-top:12px}
+
+@media(max-width:900px){
+
+  .shell{padding:0 16px}
+}
+@media(max-width:720px){
+  .bar{height:auto;min-height:56px;flex-wrap:wrap;gap:8px;padding:10px 0}
+  .ws a{padding:6px 8px;font-size:13px}
+  .ws a small{display:none}
+  .nav-all{font-size:12px}
+  .mark small{display:none}
+  .bar .right{gap:10px}
+
+  .opening h1{font-size:20px}
+  .countdown{margin-left:0}
+
+  .kpi .value{font-size:20px}
+  .tk-row,.ac-row{grid-template-columns:28px minmax(0,1fr) 20px;gap:10px;padding:12px 14px}
+  .tk-tag,.ac-tag{display:none}
+  .field .row{flex-direction:column;gap:0}
+  .sheet-head{height:56px;padding:0 16px}
+  .sheet-body{padding:24px 16px 48px}
+  .pane h2{font-size:20px}
+  .sheet-ident .sheet-level{display:none}
+
+  th,td{padding:9px 8px;font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){.sheet{animation:none}*{transition:none!important}}
+
+/* 用户台 · 商品陈列 */
+.showcase{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);overflow:hidden;margin-top:8px}
+.art{position:relative;background:var(--surface-2);border-right:1px solid var(--border);overflow:hidden}
+.art img{display:block;width:100%;height:100%;min-height:280px;object-fit:cover;object-position:center}
+.showcase-info{padding:24px}
+.info-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cat{display:inline-flex;align-items:center;font-size:12px;color:var(--brand);background:var(--brand-soft);
+  border-radius:4px;padding:3px 8px}
+.serial{font:400 11px var(--mono);color:var(--placeholder)}
+.showcase-info h2{font-size:20px;margin-top:12px;line-height:1.4}
+.price-line{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;
+  margin-top:20px;padding-top:18px;border-top:1px solid var(--divider)}
+.price .num{font-size:30px;font-weight:600;color:var(--brand);letter-spacing:-.01em}
+.price .num small{font-size:16px;font-weight:500;margin-right:2px}
+.stock{min-width:180px}
+.stock .row{display:flex;justify-content:space-between;gap:16px;font-size:12px;color:var(--ink-2)}
+.stock .row b{color:var(--ink);font-weight:600}
+.track{height:6px;border-radius:3px;background:var(--divider);overflow:hidden;margin:8px 0}
+.track i{display:block;height:100%;background:var(--brand);border-radius:3px;transition:width .3s ease}
+.tip{font-size:12px;color:var(--ink-2)}
+.purchase-bar{display:flex;align-items:center;justify-content:space-between;gap:24px;
+  padding:16px 20px;margin-top:16px}
+.pb-copy{display:flex;flex-direction:column;gap:4px}
+.pb-kicker{font-size:12px;color:var(--ink-2)}
+.pb-copy b{font-size:15px;font-weight:600}
+.pb-lead{font-size:12px;color:var(--ink-2)}
+@media(max-width:900px){
+  .showcase{grid-template-columns:1fr}
+  .art{border-right:0;border-bottom:1px solid var(--border)}
+  .art img{min-height:0;height:240px}
+}
+@media(max-width:720px){
+  .purchase-bar{flex-direction:column;align-items:stretch}
+  .showcase-info{padding:18px}
+  .price .num{font-size:26px}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳到主要内容</a>
+
+<header>
+  <div class="shell bar">
+    <a class="mark" href="index.html"><b>闪电购</b><small>FLASHBUY</small></a>
+    <span class="level-crumb" id="crumb">L1 / 秒杀活动</span>
+    <span class="sr-only" id="liveStock" aria-hidden="true"></span>
+    <nav class="ws" aria-label="工作区">
+      <a class="on" href="index.html" aria-current="page">用户台<small>USER</small></a>
+      <a href="dashboard.html">商家台<small>MERCHANT</small></a>
+      <a href="#system">系统状态<small>SYSTEM</small></a>
+    </nav>
+    <a class="nav-all" href="#menu">全部功能 →</a>
+  </div>
+</header>
+
+<main class="shell" id="main">
+
+  <section class="opening">
+    <div class="opening-core">
+      <div class="eyebrow">
+        <span class="eb-cn">活动进行中</span>
+      </div>
+      <h1>本场秒杀</h1>
+      <div class="countdown hud">
+        <span class="clabel">距结束</span>
+        <div class="d" id="cdBox"><span id="cdMin">00</span><i>:</i><span id="cdSec">--</span></div>
+      </div>
+    </div>
+  </section>
+
+  <span class="sr-only" id="liveStockBand" aria-hidden="true"></span>
+
+  <!-- L1：单层编辑式陈列，大幅画幅 + 单列信息，不再有左右并列大框 -->
+  <section class="showcase" aria-label="商品信息">
+    <figure class="art">
+      <img src="flashbuy-headphones.jpg" alt="黑色头戴式无线降噪耳机产品实拍" width="2000" height="1334">
+    </figure>
+    <div class="showcase-info">
+      <div class="info-head">
+        <span class="cat" id="pCat">读取中…</span>
+        <span class="serial">ASTRAL DROP / 07</span>
+      </div>
+      <h2 id="pTitle">正在加载商品信息…</h2>
+      <span class="sr-only" id="pBig" aria-hidden="true">FH</span>
+      <span class="sr-only" id="pSeller"></span>
+      <div class="price-line">
+        <div class="price"><span class="num" id="pPrice"><small>¥</small>--</span></div>
+        <div class="stock">
+          <div class="row"><span>已抢 <b id="soldNum">—</b></span><span>剩余 <b id="restNum">—</b></span></div>
+          <div class="track"><i id="trackFill" style="width:0%"></i></div>
+          <div class="tip">本场投放 <b id="totalNum">—</b> 件</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="purchase-bar">
+    <div class="pb-copy">
+      <span class="pb-kicker">当前活动</span>
+      <b>本场商品与库存</b>
+      <span class="pb-lead">核对场次、商品与会员号后即可提交订单。</span>
+    </div>
+    <a class="cta" href="#terminal">立即抢购 →</a>
+  </div>
+
+  <section class="tasks" aria-label="常用操作">
+    <div class="tasks-head">
+      <span class="tk-kicker">常用操作</span>
+      <span class="tk-hint">找商品 · 去下单 · 查订单</span>
+    </div>
+    <div class="tasks-list">
+      <a class="tk-row" href="#search"><span class="tk-no">01</span><span class="tk-name">商品检索</span><span class="tk-tag">找商品</span><span class="tk-arrow">→</span></a>
+      <a class="tk-row" href="#terminal"><span class="tk-no">02</span><span class="tk-name">提交订单</span><span class="tk-tag">去下单</span><span class="tk-arrow">→</span></a>
+      <a class="tk-row" href="#trophies"><span class="tk-no">03</span><span class="tk-name">我的订单</span><span class="tk-tag">查订单</span><span class="tk-arrow">→</span></a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="shell"><span>FlashBuy · 高并发秒杀系统</span></div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- L2：每层只做一件事，hash 路由，可返回 -->
+<div class="sheet-scrim" id="sheetScrim" hidden></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="二级界面" hidden>
+  <div class="sheet-head">
+    <div class="sheet-ident"><span class="sheet-brand">FlashBuy</span><span class="sheet-level" id="sheetLevel">L2 / 01</span></div>
+    <button class="sheet-close" type="button" id="sheetClose">返回 ×</button>
+  </div>
+  <div class="sheet-body">
+
+    <section class="pane" data-pane="menu" hidden>
+      <p class="pane-no">L2 / 全部功能</p>
+      <h2>全部功能</h2>
+      <p class="pane-lead">按角色与场景分区，选择一项进入，随时可返回。</p>
+      <p class="pane-group">用户端<span class="pane-phase">活动中</span></p>
+      <div class="pane-links grouped">
+        <a href="#terminal">01　提交订单<span>下单</span></a>
+        <a href="#trophies">02　我的订单<span>订单</span></a>
+        <a href="#search">03　商品检索<span>找货</span></a>
+      </div>
+      <p class="pane-group">商家端<span class="pane-phase">活动前 / 活动后</span></p>
+      <div class="pane-links grouped">
+        <a href="dashboard.html">实时监控<span>实时看板</span></a>
+        <a href="#console">活动管理<span>预热 / 核对 / 对账</span></a>
+        <a href="dashboard.html#report">数据报表<span>明细报表</span></a>
+      </div>
+      <p class="pane-group">系统状态</p>
+      <div class="pane-links grouped">
+        <a href="#system">系统状态<span>作业 / 健康</span></a>
+        <a href="http://localhost:8081/" target="_blank" rel="noopener">作业监控<span>Flink ↗</span></a>
+        <a href="/api/admin/health" target="_blank" rel="noopener">健康检查<span>API ↗</span></a>
+      </div>
+      <div class="sheet-foot"><a href="#">返回用户台</a></div>
+    </section>
+
+    <section class="pane" data-pane="terminal" hidden>
+      <p class="pane-no">L2 / 提交订单</p>
+      <h2>提交订单</h2>
+      <p class="pane-lead">核对下面三项信息，点击「提交订单」即可下单；回执会显示在这里。</p>
+      <div class="order">
+        <div class="field">
+          <div class="row">
+            <div class="f">
+              <label for="activityId">场次编号</label>
+              <input id="activityId" value="1" inputmode="numeric" aria-describedby="errActivityId">
+              <span class="err" id="errActivityId" role="alert"></span>
+            </div>
+            <div class="f">
+              <label for="skuId">商品 SKU</label>
+              <input id="skuId" value="10728" inputmode="numeric" aria-describedby="errSkuId">
+              <span class="err" id="errSkuId" role="alert"></span>
+            </div>
+          </div>
+        </div>
+        <div class="field">
+          <label for="userId">会员号</label>
+          <input id="userId" placeholder="留空自动分配" inputmode="numeric" aria-describedby="errUserId">
+          <span class="err" id="errUserId" role="alert"></span>
+        </div>
+        <button class="cta" id="buy" type="button" aria-busy="false">提交订单</button>
+        <div class="result" id="result" role="status" aria-live="polite">
+          <div class="idle">等待提交</div>
+        </div>
+      </div>
+      <div class="sheet-foot"><a href="#">返回用户台</a></div>
+    </section>
+
+    <section class="pane" data-pane="trophies" hidden>
+      <p class="pane-no">L2 / 我的订单</p>
+      <h2>我的订单</h2>
+      <p class="pane-lead">本次会话中提交的订单会列在这里，最多保留最近 8 条。</p>
+      <section class="block">
+        <h3>我的订单</h3>
+        <table>
+          <thead><tr><th scope="col">订单号</th><th scope="col">会员号</th><th scope="col">状态</th><th scope="col">耗时</th></tr></thead>
+          <tbody id="histBody">
+            <tr><td colspan="4" style="text-align:center;padding:22px 0">暂无订单</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <div class="sheet-foot"><a href="#">返回用户台</a></div>
+    </section>
+
+    <section class="pane" data-pane="search" hidden>
+      <p class="pane-no">L2 / 商品检索</p>
+      <h2>商品检索</h2>
+      <p class="pane-lead">输入关键词查找其他 SKU，点击结果即可切换商品。</p>
+      <div class="search-wrap">
+        <form class="search" id="searchForm" role="search" autocomplete="off">
+          <button class="search-go" type="submit" aria-label="搜索商品"><i aria-hidden="true"></i></button>
+          <input id="searchInput" type="search" placeholder="商品检索 · 品牌 · 类目"
+                 aria-label="搜索商品" aria-expanded="false" aria-controls="searchPanel">
+        </form>
+        <div class="search-panel" id="searchPanel" role="region" aria-label="商品检索结果" hidden></div>
+      </div>
+      <div class="sheet-foot"><a href="#">返回用户台</a></div>
+    </section>
+
+    <section class="pane" data-pane="console" hidden>
+      <p class="pane-no">L2 / 活动管理</p>
+      <h2>活动管理</h2>
+      <p class="pane-lead">商家用于维护本场库存与对账，普通用户无需操作。</p>
+      <section class="block">
+        <h3>活动管理</h3>
+        <div class="ops">
+          <button class="op" id="opWarmup" type="button">库存预热</button>
+          <button class="op" id="opStats" type="button">库存核对</button>
+          <button class="op" id="opReconcile" type="button">触发对账</button>
+          <button class="op" id="opReset" type="button">重置活动</button>
+        </div>
+        <details id="adminDetails">
+          <summary>查看回执</summary>
+          <pre id="adminOut" aria-live="polite">静候指令…</pre>
+        </details>
+      </section>
+      <div class="sheet-foot"><a href="#">返回用户台</a></div>
+    </section>
+
+    <section class="pane" data-pane="system" hidden>
+      <p class="pane-no">L2 / 系统状态</p>
+      <h2>系统状态</h2>
+      <p class="pane-lead">作业与健康状态；数据未出数时先看这里。普通用户无需操作。</p>
+      <div class="sys-flow"><b>处理链路</b><span>库存预热 → 提交订单 → 实时出数 → 触发对账</span></div>
+      <div class="pane-links">
+        <a href="http://localhost:8081/" target="_blank" rel="noopener">作业监控<span>Flink ↗</span></a>
+        <a href="/api/admin/health" target="_blank" rel="noopener">健康检查<span>API ↗</span></a>
+        <a href="#console">活动管理<span>预热 / 核对 / 对账</span></a>
+        <a href="#menu">全部功能<span>功能目录 ↗</span></a>
+      </div>
+      <div class="sheet-foot"><a href="#">返回用户台</a></div>
+    </section>
+
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const history = [];
+
+function toast(msg, kind='ok'){
+  const el = document.createElement('div');
+  el.className = kind; el.textContent = msg;
+  $('#toast').appendChild(el);
+  setTimeout(()=>{ el.style.opacity='0'; el.style.transition='opacity .3s'; }, 2500);
+  setTimeout(()=>el.remove(), 2900);
+}
+async function api(url, method='GET', body){
+  const opt = { method, headers:{'Content-Type':'application/json'} };
+  if (body) opt.body = JSON.stringify(body);
+  const ctrl = new AbortController();
+  const timer = setTimeout(()=>ctrl.abort(), 8000);
+  opt.signal = ctrl.signal;
+  try {
+    const r = await fetch(url, opt);
+    const text = await r.text();
+    try { return JSON.parse(text); } catch { return { code:-1, msg:text }; }
+  } catch(e) {
+    return { code:-1, msg:'接口连接中断，正在重试' };
+  } finally { clearTimeout(timer); }
+}
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => (
+  {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ================= M2 商品检索：Redis 缓存 -> Elasticsearch ================= */
+const searchPanel = $('#searchPanel');
+let searchSeq = 0;
+
+function closeSearch(){
+  searchPanel.hidden = true;
+  $('#searchInput').setAttribute('aria-expanded', 'false');
+}
+
+async function runSearch(keyword){
+  const kw = (keyword || '').trim();
+  if (!kw) { closeSearch(); return; }
+  const seq = ++searchSeq;
+  searchPanel.hidden = false;
+  $('#searchInput').setAttribute('aria-expanded', 'true');
+  searchPanel.innerHTML = '<div class="search-empty">正在检索商品…</div>';
+  try {
+    const r = await api(`/api/product/search?keyword=${encodeURIComponent(kw)}&page=1&size=8`);
+    if (seq !== searchSeq) return; // 只渲染最后一次请求的结果
+    const d = r.data || {};
+    if (r.code !== 0) {
+      searchPanel.innerHTML = `<div class="search-empty">检索中断：${esc(r.msg || '未知错误')}</div>`;
+      return;
+    }
+    if (d.degraded) {
+      searchPanel.innerHTML = '<div class="search-empty">检索暂不可用，请稍后再试</div>';
+      return;
+    }
+    const items = d.items || [];
+    if (!items.length) {
+      searchPanel.innerHTML = `<div class="search-empty">没有找到「${esc(kw)}」</div>`;
+      return;
+    }
+    const total = Number(d.total) || items.length;
+      searchPanel.innerHTML = `
+      <div class="sp-head"><span>找到 <b>${total}</b> 件相关商品</span><span>点击选择商品</span></div>
+      ${items.map(it => {
+        const sku = Number(it.sku_id) || '';
+        const cat = it.category || '未分类';
+        return `<button class="search-item" type="button" data-sku="${sku}">
+          <span class="sic">${esc(cat.slice(0, 2).toUpperCase())}</span>
+          <span class="smain">
+            <span class="stitle">${esc(it.title || '未命名商品')}</span>
+            <span class="smeta">SKU ${esc(sku)} · ${esc(cat)} · 店铺 ${esc(it.seller_id || '—')}</span>
+          </span>
+          <span class="sprice">¥${Number(it.price || 0).toFixed(2)}</span>
+        </button>`;
+      }).join('')}
+      <div class="search-note">仅本场在售 SKU 可参与抢购。</div>`;
+  } catch (e) {
+    if (seq !== searchSeq) return;
+    searchPanel.innerHTML = `<div class="search-empty">网络异常：${esc(e.message)}</div>`;
+  }
+}
+
+$('#searchForm').addEventListener('submit', e => {
+  e.preventDefault();
+  runSearch($('#searchInput').value);
+});
+
+searchPanel.addEventListener('click', e => {
+  const btn = e.target.closest('.search-item');
+  if (!btn) return;
+  const sku = Number(btn.dataset.sku);
+  if (!sku) return;
+  $('#skuId').value = sku;
+  lastSku = null;          // 强制重新拉取商品卡
+  closeSearch();
+  $('#searchInput').blur();
+  loadProduct();
+  toast(`已切换至 SKU ${sku}`);
+});
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('.search-wrap')) closeSearch();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeSearch(); $('#searchInput').blur(); }
+});
+$('#searchInput').addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown' && !searchPanel.hidden){
+    const first = searchPanel.querySelector('.search-item');
+    if (first){ e.preventDefault(); first.focus(); }
+  }
+});
+searchPanel.addEventListener('keydown', e => {
+  const items = Array.from(searchPanel.querySelectorAll('.search-item'));
+  const idx = items.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown' && idx >= 0 && idx < items.length - 1){ e.preventDefault(); items[idx + 1].focus(); }
+  else if (e.key === 'ArrowUp'){
+    e.preventDefault();
+    (idx > 0 ? items[idx - 1] : $('#searchInput')).focus();
+  }
+});
+
+/* 商品卡：SKU 变化时重新拉取（MySQL 主键点查） */
+let lastSku = null;
+async function loadProduct(){
+  const sku = Number($('#skuId').value) || 10728;
+  if (sku === lastSku) return;
+  lastSku = sku;
+  try {
+    const r = await api(`/api/product/detail?skuId=${sku}`);
+    const d = r.data || {};
+    if (d.title){
+      $('#pTitle').textContent = d.title;
+      $('#pCat').textContent = d.category || '闪电购精选';
+      $('#pBig').textContent = (d.category || 'FB').slice(0,2).toUpperCase();
+      $('#pPrice').innerHTML = `<small>¥</small>${Number(d.price).toFixed(2)}`;
+      $('#pSeller').textContent = `店铺 ${d.sellerId || '官方直营'}`;
+    } else {
+      $('#pTitle').textContent = '商品信息暂不可用';
+      $('#pCat').textContent = '商品信息';
+      $('#pBig').textContent = 'FB';
+      $('#pPrice').innerHTML = '<small>¥</small>--';
+      $('#pSeller').textContent = '官方直营';
+    }
+  } catch (e) {
+    $('#pTitle').textContent = '藏品信息未能读取，请稍后重试';
+  }
+}
+
+async function refreshStats(){
+  try {
+    const act = Number($('#activityId').value) || 1;
+    const r = await api(`/api/admin/stats?activityId=${act}`);
+    if (r.code !== 0) return;
+    const d = r.data;
+    const total = d.presetStock || 0, rest = d.redisRemain || 0;
+    const sold = Math.max(0, total - rest);
+    $('#soldNum').textContent = sold;
+    $('#restNum').textContent = rest;
+    $('#totalNum').textContent = total;
+    $('#trackFill').style.width = total ? `${(sold / total * 100).toFixed(1)}%` : '0%';
+  } catch (e) { /* 轮询失败不影响页面操作 */ }
+}
+
+function tick(){
+  const left = 60 - new Date().getSeconds();
+  $('#cdMin').textContent = '00';
+  $('#cdSec').textContent = String(left).padStart(2,'0');
+  if (left === 60) refreshStats();
+}
+setInterval(tick, 1000); tick();
+
+/* 表单校验：非法输入就地提示并把焦点移到首个错误字段，不静默回退默认值 */
+function validateOrderForm(){
+  const fields = [
+    {id:'activityId', name:'场次编号', min:1, max:999999, optional:false},
+    {id:'skuId', name:'商品 SKU', min:1, max:999999999, optional:false},
+    {id:'userId', name:'会员号', min:1, max:9999999999, optional:true}
+  ];
+  let firstInvalid = null;
+  for (const f of fields){
+    const input = $('#' + f.id);
+    const errEl = $('#err' + f.id.charAt(0).toUpperCase() + f.id.slice(1));
+    const raw = input.value.trim();
+    let msg = '';
+    if (!raw && !f.optional) msg = `请输入${f.name}`;
+    else if (raw && !/^\d+$/.test(raw)) msg = `${f.name}只能输入数字`;
+    else if (raw && (Number(raw) < f.min || Number(raw) > f.max)) msg = `${f.name}超出有效范围`;
+    input.setAttribute('aria-invalid', msg ? 'true' : 'false');
+    errEl.textContent = msg;
+    input.closest('.f, .field').classList.toggle('invalid', !!msg);
+    if (msg && !firstInvalid) firstInvalid = input;
+  }
+  if (firstInvalid) firstInvalid.focus();
+  return !firstInvalid;
+}
+
+$('#buy').addEventListener('click', async () => {
+  if (!validateOrderForm()) return;
+  const btn = $('#buy');
+  const origin = btn.innerHTML;
+  btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.innerHTML = '正在提交…';
+  const activityId = Number($('#activityId').value);
+  const skuId = Number($('#skuId').value);
+  const uidRaw = $('#userId').value.trim();
+  const userId = uidRaw ? Number(uidRaw) : 100000 + Math.floor(Math.random()*400000);
+  const requestId = crypto.randomUUID ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  const t0 = performance.now();
+  try{
+    const r = await api('/api/seckill/order','POST',{requestId,userId,activityId,skuId});
+    const ms = (performance.now()-t0).toFixed(0);
+    const ok = r.code === 0;
+    const orderNo = ok ? r.data.orderNo : '—';
+    const status = ok ? r.data.status : '—';
+    const msg = r.msg || '';
+    $('#result').innerHTML = `
+      <div class="vhead">
+        <span class="${ok?'tick':'cross'}" aria-hidden="true">${ok?'✓':'!'}</span>
+        <span class="${ok?'ok':'no'}">${ok ? '抢购成功，订单已生成' : '抢购未成功'}</span>
+      </div>
+      <div class="kv">
+        订单号　<b>${esc(orderNo)}</b><br>
+        会员号　<b>${userId}</b><br>
+        订单状态 <b>${esc(status)}</b><br>
+        系统提示 <b>${esc(msg)}</b><br>
+        处理耗时 <b>${esc(ms)} ms</b>
+      </div>
+      ${ok ? '<a class="link" href="dashboard.html">查看实时监控 →</a>' : ''}`;
+    history.unshift({ orderNo, userId, label: ok ? status : msg, ok, ms });
+    renderHistory();
+    toast(ok ? `抢购成功｜订单 ${orderNo}` : msg, ok ? 'ok' : 'no');
+    if (ok) setTimeout(refreshStats, 1200);
+  }catch(e){
+    $('#result').innerHTML = `<div class="idle">网络异常：${esc(e.message)}</div>`;
+  }finally{
+    btn.disabled = false; btn.removeAttribute('aria-busy'); btn.innerHTML = origin;
+  }
+});
+
+function renderHistory(){
+  const body = $('#histBody');
+  if (!history.length){
+    body.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--ink-3);padding:22px 0">暂无订单</td></tr>';
+    return;
+  }
+  body.innerHTML = history.slice(0,8).map(h => `
+    <tr>
+      <td><b>${esc(h.orderNo)}</b></td>
+      <td>${esc(h.userId)}</td>
+      <td><span class="st ${h.ok?'ok':'no'}">${esc(h.label)}</span></td>
+      <td style="text-align:right">${esc(h.ms)} ms</td>
+    </tr>`).join('');
+}
+
+/* 后台快捷操作 */
+function out(title, data){
+  $('#adminOut').textContent = title + '\n' + JSON.stringify(data, null, 2);
+}
+async function op(fn){ try{ await fn(); }catch(e){ out('指令未送达', {error:e.message}); } }
+const act = () => Number($('#activityId').value) || 1;
+
+$('#opWarmup').onclick = () => op(async () => {
+  const r = await api(`/api/admin/warmup?activityId=${act()}`,'POST');
+  out('POST /api/admin/warmup', r.data || r); toast('库存已就位'); refreshStats();
+});
+$('#opStats').onclick = () => op(async () => {
+  const r = await api(`/api/admin/stats?activityId=${act()}`);
+  out('GET /api/admin/stats', r.data || r); refreshStats();
+});
+$('#opReconcile').onclick = () => op(async () => {
+  const r = await api(`/api/admin/reconcile?activityId=${act()}&autoFix=true`,'POST');
+  out('POST /api/admin/reconcile', r.data || r);
+  toast(r.data?.consistent ? '账目严丝合缝' : '发现差异，已留痕', r.data?.consistent ? 'ok':'no');
+});
+$('#opReset').onclick = () => op(async () => {
+  const r = await api(`/api/admin/reset?activityId=${act()}&dropOrders=true`,'POST');
+  out('POST /api/admin/reset', r.data || r); toast('活动已重置'); refreshStats();
+});
+
+/* SKU 输入变化时刷新商品卡 */
+$('#skuId').addEventListener('change', () => { lastSku = null; loadProduct(); });
+
+loadProduct();
+refreshStats();
+setInterval(refreshStats, 15000);
+
+/* 点击后台操作时自动展开接口返回 */
+$('#adminDetails').addEventListener('click', e => {
+  if (e.target.closest('.op')) $('#adminDetails').open = true;
+});
+
+/* 构成主义实时数据带：仅镜像已有 DOM 数值，不发额外请求 */
+(function(){
+  const rest = $('#restNum'), sold = $('#soldNum'), cd = $('#cdSec');
+  const targets = [$('#liveStock'), $('#liveStockBand')].filter(Boolean);
+  const sync = () => {
+    const r = rest && rest.textContent.trim();
+    const s = sold && sold.textContent.trim();
+    const txt = (r && r !== '—') ? `余 ${r} · 已锁定 ${s || '—'}` : '同步中…';
+    targets.forEach(t => { if (t.textContent !== txt) t.textContent = txt; });
+  };
+  sync();
+  if (window.MutationObserver && rest && sold){
+    new MutationObserver(sync).observe(rest,{childList:true,characterData:true,subtree:true});
+    new MutationObserver(sync).observe(sold,{childList:true,characterData:true,subtree:true});
+  } else setInterval(sync,1000);
+  if (cd && $('#cdBox')){
+    const box = $('#cdBox');
+    new MutationObserver(()=>{ box.classList.remove('pulse'); void box.offsetWidth; box.classList.add('pulse'); })
+      .observe(cd,{childList:true,characterData:true,subtree:true});
+  }
+})();
+
+</script>
+<script>
+/* v12c 二级界面：hash 路由整页切换；不触碰业务逻辑 */
+(function(){
+  var BASE_TITLE=document.title;
+  var sheet=document.getElementById('sheet'), scrim=document.getElementById('sheetScrim');
+  var level=document.getElementById('sheetLevel'), crumb=document.getElementById('crumb');
+  if(!sheet||!scrim) return;
+  var panes={};
+  Array.prototype.forEach.call(document.querySelectorAll('.pane'),function(p){panes[p.dataset.pane]=p;});
+  var META={menu:['L2 / 全部功能','全部功能'],terminal:['L2 / 提交订单','提交订单'],trophies:['L2 / 我的订单','我的订单'],search:['L2 / 商品检索','商品检索'],console:['L2 / 活动管理','活动管理'],system:['L2 / 系统状态','系统状态']};
+  function apply(){
+    var key=(location.hash||'').replace(/^#/,'');
+    var p=panes[key];
+    Object.keys(panes).forEach(function(k){panes[k].hidden=true;});
+    if(!p){
+      sheet.hidden=true; scrim.hidden=true; document.body.classList.remove('sheet-open');
+      if(crumb) crumb.textContent='L1 / 秒杀活动';
+      document.title=BASE_TITLE;
+      return;
+    }
+    p.hidden=false; sheet.hidden=false; scrim.hidden=false;
+    document.body.classList.add('sheet-open');
+    if(level&&META[key]) level.textContent=META[key][0];
+    document.title=META[key]?META[key][1]+' · FlashBuy':BASE_TITLE;
+    sheet.setAttribute('aria-label', META[key] ? META[key][1] : '二级界面');
+    if(crumb&&META[key]) crumb.textContent=META[key][0];
+    sheet.scrollTop=0;
+  }
+  function close(){
+    if(location.hash){ try{ history.pushState(null,'',location.pathname+location.search); }catch(e){ location.hash=''; } }
+    apply();
+  }
+  window.addEventListener('hashchange',apply);
+  window.addEventListener('popstate',apply);
+  scrim.addEventListener('click',close);
+  var closeBtn=document.getElementById('sheetClose');
+  if(closeBtn) closeBtn.addEventListener('click',close);
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&!sheet.hidden) close(); });
+  Array.prototype.forEach.call(document.querySelectorAll('.sheet-foot a'),function(a){
+    a.addEventListener('click',function(e){ e.preventDefault(); close(); });
+  });
+  var sp=document.getElementById('searchPanel');
+  if(sp) sp.addEventListener('click',function(e){ if(e.target.closest('.search-item')) setTimeout(close,80); });
+  apply();
+})();
+</script>
+</body>
+</html>
