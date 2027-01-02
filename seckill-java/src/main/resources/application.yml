@@ -1,0 +1,78 @@
+server:
+  port: ${APP_PORT:8088}
+
+spring:
+  application:
+    name: flashbuy-seckill
+
+  # 静态资源不缓存：答辩时改了页面刷新就能看到，避免浏览器拿旧 html
+  web:
+    resources:
+      cache:
+        period: 0
+
+  # 所有地址走环境变量，默认值对应 seckill-java/docker/.env 里的 A 侧端口段
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3316}/seckill?useUnicode=true&characterEncoding=utf8&rewriteBatchedStatements=true&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:flashbuy123}
+    hikari:
+      maximum-pool-size: 32
+      minimum-idle: 8
+      connection-timeout: 3000
+
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6380}
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 128
+          max-idle: 32
+          min-idle: 8
+    mongodb:
+      uri: mongodb://${MONGO_HOST:127.0.0.1}:${MONGO_PORT:27027}/seckill?serverSelectionTimeoutMS=2000&connectTimeoutMS=2000
+
+  kafka:
+    bootstrap-servers: ${KAFKA_SERVERS:127.0.0.1:9094}
+    producer:
+      acks: all
+      retries: 3
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        # 幂等生产者：避免重试造成消息重复写入分区
+        enable.idempotence: true
+        linger.ms: 5
+        batch.size: 16384
+    consumer:
+      group-id: seckill-order-consumer
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      max-poll-records: 50
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    listener:
+      ack-mode: manual_immediate
+      # 批量消费：一次拉 50 条，批量 insert，单条 insert 撑不住 8000 QPS
+      type: batch
+      concurrency: 3
+
+logging:
+  level:
+    com.flashbuy: INFO
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+# Elasticsearch 走原生 REST 调用，不引入客户端依赖，避免版本绑定
+elasticsearch:
+  url: ${ES_URL:http://127.0.0.1:9200}
+
+seckill:
+  # 查询 Mongo 快照的超时：超过就降级为只返回 MySQL 部分
+  snapshot-timeout-ms: 500
